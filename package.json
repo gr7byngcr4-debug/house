@@ -1,0 +1,11 @@
+{
+  "name": "homestay-platform",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:server": "cd server && node src/index.js",
+    "dev:client": "cd client && npx vite --host 0.0.0.0 --port 5173",
+    "seed": "cd server && node src/seed.js",
+    "start": "npm run dev:server & npm run dev:client"
+  }
+}

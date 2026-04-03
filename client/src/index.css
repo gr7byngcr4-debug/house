@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  body { @apply bg-white text-gray-900 font-sans; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { @apply bg-gray-300 rounded-full; }
+  ::-webkit-scrollbar-thumb:hover { @apply bg-gray-400; }
+}
+
+@layer components {
+  .btn-primary {
+    @apply px-6 py-3 bg-coral text-white rounded-xl font-semibold 
+    hover:bg-coralDark active:scale-[0.98] transition-all duration-200 
+    shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply px-6 py-3 bg-white text-gray-900 rounded-xl font-semibold 
+    border border-gray-300 hover:border-gray-500 hover:bg-gray-50 
+    active:scale-[0.98] transition-all duration-200;
+  }
+  .btn-ghost {
+    @apply px-4 py-2 text-gray-700 rounded-lg font-medium 
+    hover:bg-gray-100 active:scale-[0.98] transition-all duration-200;
+  }
+  .input-field {
+    @apply w-full px-4 py-3 bg-white border border-gray-300 rounded-xl 
+    focus:outline-none focus:ring-2 focus:ring-coral/30 focus:border-coral 
+    transition-all duration-200 placeholder:text-gray-400;
+  }
+  .card {
+    @apply bg-white rounded-2xl overflow-hidden transition-all duration-300;
+  }
+  .card-hover {
+    @apply card hover:shadow-card-hover hover:-translate-y-1 cursor-pointer;
+  }
+  .glass {
+    @apply bg-white/80 backdrop-blur-xl border border-white/20;
+  }
+  .gradient-text {
+    @apply bg-gradient-to-r from-coral to-brand-500 bg-clip-text text-transparent;
+  }
+  .section-title {
+    @apply text-3xl font-bold text-gray-900 tracking-tight;
+  }
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+  .badge-green { @apply badge bg-emerald-50 text-emerald-700 border border-emerald-200; }
+  .badge-yellow { @apply badge bg-amber-50 text-amber-700 border border-amber-200; }
+  .badge-red { @apply badge bg-red-50 text-red-700 border border-red-200; }
+  .badge-blue { @apply badge bg-blue-50 text-blue-700 border border-blue-200; }
+  .badge-gray { @apply badge bg-gray-100 text-gray-600 border border-gray-200; }
+  
+  .stat-card {
+    @apply bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-shadow;
+  }
+  
+  .sidebar-link {
+    @apply flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 font-medium 
+    hover:bg-gray-50 hover:text-gray-900 transition-all duration-200;
+  }
+  .sidebar-link-active {
+    @apply sidebar-link bg-coral/5 text-coral border-l-[3px] border-coral;
+  }
+
+  .image-grid {
+    @apply grid gap-2 rounded-2xl overflow-hidden;
+  }
+  
+  .price-tag {
+    @apply text-2xl font-bold text-gray-900;
+  }
+
+  .fade-enter { @apply animate-fade-in; }
+  .slide-enter { @apply animate-slide-up; }
+}
+
+/* Custom range for date picker */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.6;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+/* Smooth page transitions */
+.page-transition-enter { opacity: 0; transform: translateY(8px); }
+.page-transition-enter-active { opacity: 1; transform: translateY(0); transition: all 0.3s ease; }
+.page-transition-exit { opacity: 1; }
+.page-transition-exit-active { opacity: 0; transition: opacity 0.2s ease; }
