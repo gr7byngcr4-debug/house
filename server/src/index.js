@@ -9,6 +9,10 @@ import adminRoutes from './routes/admin.js';
 import messageRoutes from './routes/messages.js';
 import uploadRoutes from './routes/upload.js';
 import dashboardRoutes from './routes/dashboard.js';
+import couponRoutes from './routes/coupons.js';
+import availabilityRoutes from './routes/availability.js';
+import notificationRoutes from './routes/notifications.js';
+import refundRoutes from './routes/refunds.js';
 
 const app = express();
 const PORT = 3001;
@@ -29,6 +33,10 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/coupons', couponRoutes);
+app.use('/api/availability', availabilityRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/refunds', refundRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));

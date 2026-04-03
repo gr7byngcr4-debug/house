@@ -79,4 +79,41 @@ export const api = {
     const qs = new URLSearchParams(params).toString();
     return request(`/admin/settlements?${qs}`);
   },
+
+  // Coupons
+  getCoupons: () => request('/coupons'),
+  validateCoupon: (code, amount) => request('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, amount }) }),
+  createCoupon: (body) => request('/coupons', { method: 'POST', body: JSON.stringify(body) }),
+  updateCoupon: (id, body) => request(`/coupons/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  applyCoupon: (code, booking_id) => request('/coupons/apply', { method: 'POST', body: JSON.stringify({ code, booking_id }) }),
+
+  // Availability
+  getPropertyAvailability: (propertyId, params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/availability/property/${propertyId}?${qs}`);
+  },
+  checkAvailability: (propertyId, checkIn, checkOut) => {
+    return request(`/availability/check/${propertyId}?check_in=${checkIn}&check_out=${checkOut}`);
+  },
+  setAvailability: (propertyId, dates) => request(`/availability/property/${propertyId}`, { method: 'POST', body: JSON.stringify({ dates }) }),
+  getBlockedDates: (propertyId) => request(`/availability/blocked/${propertyId}`),
+
+  // Notifications
+  getNotifications: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/notifications?${qs}`);
+  },
+  getUnreadNotifCount: () => request('/notifications/unread'),
+  markNotifRead: (id) => request(`/notifications/${id}/read`, { method: 'PUT' }),
+  markAllNotifRead: () => request('/notifications/read-all', { method: 'PUT' }),
+  deleteNotification: (id) => request(`/notifications/${id}`, { method: 'DELETE' }),
+
+  // Refunds
+  createRefund: (body) => request('/refunds', { method: 'POST', body: JSON.stringify(body) }),
+  getRefunds: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/refunds?${qs}`);
+  },
+  updateRefund: (id, body) => request(`/refunds/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  getMyRefunds: () => request('/refunds/my'),
 };

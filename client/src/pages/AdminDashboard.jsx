@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../utils/api.js';
-import { LayoutDashboard, Users, Home, Calendar, DollarSign, BarChart3, Shield, CheckCircle, XCircle, Eye, Search, TrendingUp, Star, Package, LogOut, UserCheck, UserX, Filter } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, AreaChart, Area } from 'recharts';
+import { LayoutDashboard, Users, Home, Calendar, DollarSign, BarChart3, Shield, CheckCircle, XCircle, Eye, Search, TrendingUp, Star, Package, LogOut, Tag, RefreshCcw } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Line } from 'recharts';
+import CouponManagement from '../components/CouponManagement.jsx';
 
 const statusColors = { pending:'badge-yellow', confirmed:'badge-blue', in_progress:'badge-green', completed:'badge-green', cancelled:'badge-red', rejected:'badge-red', refunded:'badge-gray' };
 const statusLabels = { pending:'待确认', confirmed:'已确认', in_progress:'入住中', completed:'已完成', cancelled:'已取消', rejected:'已拒绝', refunded:'已退款' };
@@ -11,6 +12,7 @@ const roleLabels = { guest:'房客', host:'房东', admin:'管理员', support:'
 const roleColors = { guest:'badge-gray', host:'badge-blue', admin:'badge-red', support:'badge-yellow', finance:'badge-green' };
 const propStatusColors = { active:'badge-green', pending:'badge-yellow', inactive:'badge-gray', rejected:'badge-red' };
 const propStatusLabels = { active:'已上线', pending:'待审核', inactive:'已下线', rejected:'已拒绝' };
+const refundStatusColors = { pending:'badge-yellow', approved:'badge-blue', processed:'badge-green', rejected:'badge-red' };
 
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
@@ -21,6 +23,7 @@ export default function AdminDashboard() {
   const [properties, setProperties] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [settlements, setSettlements] = useState([]);
+  const [refunds, setRefunds] = useState([]);
   const [revenueChart, setRevenueChart] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -46,6 +49,9 @@ export default function AdminDashboard() {
       } else if (tab === 'finance') {
         const d = await api.getSettlements();
         setSettlements(d.data);
+      } else if (tab === 'refunds') {
+        const d = await api.getRefunds({ status: filterStatus });
+        setRefunds(d.data);
       }
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -57,15 +63,19 @@ export default function AdminDashboard() {
   const handlePropertyAction = async (id, status) => {
     try { await api.updateAdminProperty(id, { status }); loadData(); } catch (e) { alert(e.message); }
   };
+  const handleRefundAction = async (id, status) => {
+    try { await api.updateRefund(id, { status }); loadData(); } catch (e) { alert(e.message); }
+  };
 
   const isAdmin = user.role === 'admin';
-  const isFinance = user.role === 'finance';
   const sidebarItems = [
     { key: 'overview', label: '数据总览', icon: BarChart3, roles: ['admin','finance'] },
     { key: 'users', label: '用户管理', icon: Users, roles: ['admin','support'] },
     { key: 'properties', label: '房源管理', icon: Home, roles: ['admin','support'] },
     { key: 'bookings', label: '订单管理', icon: Calendar, roles: ['admin','finance','support'] },
+    { key: 'coupons', label: '优惠券', icon: Tag, roles: ['admin'] },
     { key: 'finance', label: '财务结算', icon: DollarSign, roles: ['admin','finance'] },
+    { key: 'refunds', label: '退款管理', icon: RefreshCcw, roles: ['admin','finance'] },
   ].filter(i => i.roles.includes(user.role));
 
   return (
@@ -100,7 +110,7 @@ export default function AdminDashboard() {
 
         {/* Content */}
         <div className="flex-1 min-w-0">
-          {loading ? (
+          {loading && tab !== 'coupons' ? (
             <div className="animate-pulse space-y-4"><div className="h-8 bg-gray-200 rounded w-1/3" /><div className="grid grid-cols-4 gap-4">{Array(4).fill(0).map((_,i) => <div key={i} className="h-24 bg-gray-200 rounded-2xl" />)}</div></div>
           ) : (
             <>
@@ -137,9 +147,9 @@ export default function AdminDashboard() {
                             </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                          <XAxis dataKey="date" tick={{ fontSize: 11 }} tickFormatter={v => v.slice(5)} />
+                          <XAxis dataKey="date" tick={{ fontSize: 11 }} tickFormatter={v => v?.slice(5)} />
                           <YAxis tick={{ fontSize: 11 }} />
-                          <Tooltip formatter={(v, n) => [n === 'revenue' ? `¥${v.toLocaleString()}` : v, n === 'revenue' ? '收入' : '订单数']} />
+                          <Tooltip formatter={(v, n) => [n === 'revenue' ? `¥${v?.toLocaleString()}` : v, n === 'revenue' ? '收入' : '订单数']} />
                           <Area type="monotone" dataKey="revenue" stroke="#FF5A5F" fill="url(#colorRev)" strokeWidth={2} />
                           <Line type="monotone" dataKey="bookings" stroke="#888" strokeWidth={1} dot={false} />
                         </AreaChart>
@@ -313,6 +323,9 @@ export default function AdminDashboard() {
                 </div>
               )}
 
+              {/* Coupons */}
+              {tab === 'coupons' && isAdmin && <CouponManagement />}
+
               {/* Finance */}
               {tab === 'finance' && (
                 <div className="animate-fade-in">
@@ -355,6 +368,53 @@ export default function AdminDashboard() {
                       </table>
                     </div>
                     {settlements.length === 0 && <div className="text-center py-16 text-gray-400">暂无结算数据</div>}
+                  </div>
+                </div>
+              )}
+
+              {/* Refunds */}
+              {tab === 'refunds' && (
+                <div className="animate-fade-in">
+                  <h2 className="text-2xl font-bold mb-6">退款管理</h2>
+                  <div className="flex gap-3 mb-6">
+                    <select value={filterStatus} onChange={e => { setFilterStatus(e.target.value); }} className="input-field !w-auto">
+                      <option value="">全部状态</option>
+                      <option value="pending">待处理</option>
+                      <option value="approved">已批准</option>
+                      <option value="processed">已退款</option>
+                      <option value="rejected">已拒绝</option>
+                    </select>
+                    <button onClick={loadData} className="btn-primary">筛选</button>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50 text-sm text-gray-500">
+                          <tr><th className="text-left px-6 py-4 font-medium">订单号</th><th className="text-left px-6 py-4 font-medium">房源</th><th className="text-left px-6 py-4 font-medium">申请人</th><th className="text-left px-6 py-4 font-medium">退款金额</th><th className="text-left px-6 py-4 font-medium">原因</th><th className="text-left px-6 py-4 font-medium">状态</th><th className="text-left px-6 py-4 font-medium">操作</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {refunds.map(r => (
+                            <tr key={r.id} className="hover:bg-gray-50">
+                              <td className="px-6 py-4 text-sm font-mono">{r.booking_no}</td>
+                              <td className="px-6 py-4 text-sm max-w-[150px] truncate">{r.property_title}</td>
+                              <td className="px-6 py-4 text-sm">{r.username}</td>
+                              <td className="px-6 py-4 text-sm font-bold text-coral">¥{r.amount.toLocaleString()}</td>
+                              <td className="px-6 py-4 text-sm text-gray-500 max-w-[150px] truncate">{r.reason || '-'}</td>
+                              <td className="px-6 py-4"><span className={refundStatusColors[r.status] || 'badge-gray'}>{{pending:'待处理',approved:'已批准',processed:'已退款',rejected:'已拒绝'}[r.status]}</span></td>
+                              <td className="px-6 py-4">
+                                {r.status === 'pending' && (
+                                  <div className="flex gap-2">
+                                    <button onClick={() => handleRefundAction(r.id, 'processed')} className="text-emerald-500 text-sm hover:underline">退款</button>
+                                    <button onClick={() => handleRefundAction(r.id, 'rejected')} className="text-red-500 text-sm hover:underline">拒绝</button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {refunds.length === 0 && <div className="text-center py-16 text-gray-400">暂无退款申请</div>}
                   </div>
                 </div>
               )}

@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../utils/api.js';
-import { LayoutDashboard, Home, Calendar, Star, DollarSign, PlusCircle, ChevronRight, MapPin, Eye, CheckCircle, XCircle, Clock, TrendingUp, Users, Package, LogOut, Settings, BarChart3 } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { LayoutDashboard, Home, Calendar, Star, DollarSign, PlusCircle, ChevronRight, MapPin, Eye, CheckCircle, XCircle, Clock, TrendingUp, Users, Package, LogOut, BarChart3, CalendarDays } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import CalendarManagement from '../components/CalendarManagement.jsx';
 
 const statusColors = { pending:'badge-yellow', confirmed:'badge-blue', in_progress:'badge-green', completed:'badge-green', cancelled:'badge-red', rejected:'badge-red' };
 const statusLabels = { pending:'待确认', confirmed:'已确认', in_progress:'入住中', completed:'已完成', cancelled:'已取消', rejected:'已拒绝', refunded:'已退款' };
@@ -17,6 +18,7 @@ export default function HostDashboard() {
   const [data, setData] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [properties, setProperties] = useState([]);
+  const [selectedProperty, setSelectedProperty] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { loadData(); }, [tab]);
@@ -30,10 +32,13 @@ export default function HostDashboard() {
       } else if (tab === 'bookings') {
         const d = await api.getMyBookings({ role: 'host' });
         setBookings(d);
-      } else if (tab === 'properties') {
+      } else if (tab === 'properties' || tab === 'calendar') {
         const d = await api.getProperties({ limit: 50 });
         const my = d.data.filter(p => p.host_id === user.id);
         setProperties(my);
+        if (tab === 'calendar' && my.length > 0 && !selectedProperty) {
+          setSelectedProperty(my[0].id);
+        }
       }
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -50,6 +55,7 @@ export default function HostDashboard() {
     { key: 'overview', label: '数据总览', icon: BarChart3 },
     { key: 'properties', label: '我的房源', icon: Home },
     { key: 'bookings', label: '订单管理', icon: Calendar },
+    { key: 'calendar', label: '日历管理', icon: CalendarDays },
   ];
 
   return (
@@ -70,7 +76,7 @@ export default function HostDashboard() {
           </div>
           <nav className="bg-white rounded-2xl border border-gray-100 overflow-hidden mb-4">
             {sidebarItems.map(item => (
-              <button key={item.key} onClick={() => setSearchParams({ tab: item.key })}
+              <button key={item.key} onClick={() => { setSearchParams({ tab: item.key }); if (item.key !== 'calendar') setSelectedProperty(null); }}
                 className={tab === item.key ? 'sidebar-link-active w-full' : 'sidebar-link w-full'}>
                 <item.icon className="w-5 h-5" />{item.label}
               </button>
@@ -97,8 +103,7 @@ export default function HostDashboard() {
                     <h2 className="text-2xl font-bold">房东中心 🏠</h2>
                     <Link to="/host/new" className="btn-primary text-sm gap-2"><PlusCircle className="w-4 h-4" />发布房源</Link>
                   </div>
-                  {/* Stats */}
-                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     {[
                       { label: '房源数量', value: data.properties, sub: `${data.activeProperties} 套在线`, icon: Home, color: 'text-blue-500 bg-blue-50' },
                       { label: '总订单', value: data.totalBookings, sub: `${data.pendingBookings} 待处理`, icon: Calendar, color: 'text-emerald-500 bg-emerald-50' },
@@ -113,7 +118,6 @@ export default function HostDashboard() {
                     ))}
                   </div>
 
-                  {/* Revenue Chart */}
                   {data.monthlyRevenue?.length > 0 && (
                     <div className="bg-white rounded-2xl border border-gray-100 p-6">
                       <h3 className="text-lg font-bold mb-4">月收入趋势</h3>
@@ -129,7 +133,6 @@ export default function HostDashboard() {
                     </div>
                   )}
 
-                  {/* Recent Bookings */}
                   {data.recentBookings?.length > 0 && (
                     <div>
                       <div className="flex items-center justify-between mb-4">
@@ -231,6 +234,31 @@ export default function HostDashboard() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {tab === 'calendar' && (
+                <div>
+                  {/* Property selector */}
+                  {properties.length > 0 && (
+                    <div className="mb-6">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">选择房源</label>
+                      <select value={selectedProperty || ''} onChange={e => setSelectedProperty(Number(e.target.value))} className="input-field max-w-md">
+                        {properties.map(p => (
+                          <option key={p.id} value={p.id}>{p.title} ({p.city})</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {selectedProperty ? (
+                    <CalendarManagement propertyId={selectedProperty} />
+                  ) : (
+                    <div className="text-center py-16 bg-gray-50 rounded-2xl">
+                      <CalendarDays className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                      <p className="text-gray-500">请先发布房源</p>
+                      <Link to="/host/new" className="btn-primary mt-4 inline-block">发布房源</Link>
                     </div>
                   )}
                 </div>

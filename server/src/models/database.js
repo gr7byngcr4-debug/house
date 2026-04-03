@@ -189,6 +189,63 @@ export function initDB() {
       FOREIGN KEY (host_id) REFERENCES users(id),
       FOREIGN KEY (booking_id) REFERENCES bookings(id)
     );
+
+    CREATE TABLE IF NOT EXISTS coupons (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      type TEXT DEFAULT 'fixed' CHECK(type IN ('fixed','percent')),
+      value REAL NOT NULL DEFAULT 0,
+      min_amount REAL DEFAULT 0,
+      max_discount REAL DEFAULT 0,
+      usage_limit INTEGER DEFAULT 0,
+      used_count INTEGER DEFAULT 0,
+      per_user_limit INTEGER DEFAULT 1,
+      applicable_types TEXT DEFAULT '[]',
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      is_active INTEGER DEFAULT 1,
+      created_by INTEGER,
+      created_at TEXT DEFAULT (datetime('now','localtime')),
+      FOREIGN KEY (created_by) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS coupon_usages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      coupon_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      booking_id INTEGER,
+      discount_amount REAL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now','localtime')),
+      FOREIGN KEY (coupon_id) REFERENCES coupons(id),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS availability (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      is_available INTEGER DEFAULT 1,
+      price_override REAL DEFAULT 0,
+      min_nights INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now','localtime')),
+      UNIQUE(property_id, date),
+      FOREIGN KEY (property_id) REFERENCES properties(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS refunds (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      booking_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      amount REAL NOT NULL,
+      reason TEXT DEFAULT '',
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','processed')),
+      processed_by INTEGER,
+      processed_at TEXT,
+      created_at TEXT DEFAULT (datetime('now','localtime')),
+      FOREIGN KEY (booking_id) REFERENCES bookings(id),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
   `);
 
   console.log('✅ Database initialized');

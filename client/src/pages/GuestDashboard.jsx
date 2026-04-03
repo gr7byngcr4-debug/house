@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../utils/api.js';
-import { User, Heart, Calendar, CreditCard, Star, MapPin, ChevronRight, Settings, LogOut, Package, Clock, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
-import dayjs from 'dayjs';
+import { User, Heart, Calendar, CreditCard, Star, MapPin, ChevronRight, Settings, LogOut, Package, Clock, CheckCircle, XCircle, AlertCircle, Bell, Tag, RefreshCcw } from 'lucide-react';
 
 const statusColors = { pending:'badge-yellow', confirmed:'badge-blue', in_progress:'badge-green', completed:'badge-green', cancelled:'badge-red', rejected:'badge-red', refunded:'badge-gray' };
 const statusLabels = { pending:'待确认', confirmed:'已确认', in_progress:'入住中', completed:'已完成', cancelled:'已取消', rejected:'已拒绝', refunded:'已退款' };
 const statusIcons = { pending: Clock, confirmed: CheckCircle, in_progress: Package, completed: CheckCircle, cancelled: XCircle, rejected: XCircle, refunded: AlertCircle };
+const notifIcons = { booking: '📅', review: '⭐', payment: '💰', message: '💬', system: '🔔' };
 
 export default function GuestDashboard() {
   const { user, updateProfile, logout } = useAuth();
@@ -16,6 +16,7 @@ export default function GuestDashboard() {
   const [dashboard, setDashboard] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [favorites, setFavorites] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
   const [profile, setProfile] = useState({ username: '', phone: '', real_name: '', bio: '' });
@@ -34,6 +35,9 @@ export default function GuestDashboard() {
       } else if (tab === 'favorites') {
         const data = await api.getFavorites();
         setFavorites(data);
+      } else if (tab === 'notifications') {
+        const data = await api.getNotifications({ limit: 50 });
+        setNotifications(data.data || []);
       } else if (tab === 'profile') {
         setProfile({ username: user.username, phone: user.phone || '', real_name: user.real_name || '', bio: user.bio || '' });
       }
@@ -49,10 +53,18 @@ export default function GuestDashboard() {
     } catch (e) { alert(e.message); }
   };
 
+  const markRead = async (id) => {
+    try {
+      await api.markNotifRead(id);
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: 1 } : n));
+    } catch {}
+  };
+
   const sidebarItems = [
     { key: 'overview', label: '总览', icon: Package },
     { key: 'bookings', label: '我的订单', icon: Calendar },
     { key: 'favorites', label: '我的收藏', icon: Heart },
+    { key: 'notifications', label: '通知中心', icon: Bell },
     { key: 'profile', label: '个人资料', icon: Settings },
   ];
 
@@ -197,7 +209,15 @@ export default function GuestDashboard() {
                                 </div>
                                 <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-50">
                                   <span className="text-xs text-gray-400">订单号: {b.booking_no}</span>
-                                  <span className="text-lg font-bold text-coral">¥{b.final_price}</span>
+                                  <div className="flex items-center gap-3">
+                                    {b.status === 'completed' && (
+                                      <button onClick={() => setSearchParams({tab:'bookings'})} className="text-coral text-sm hover:underline">评价</button>
+                                    )}
+                                    {(b.status === 'confirmed' || b.status === 'pending') && (
+                                      <button onClick={() => handleBookingAction(b.id, 'cancelled')} className="text-red-500 text-sm hover:underline">取消</button>
+                                    )}
+                                    <span className="text-lg font-bold text-coral">¥{b.final_price}</span>
+                                  </div>
                                 </div>
                               </div>
                             </div>
@@ -232,6 +252,38 @@ export default function GuestDashboard() {
                             </div>
                           </div>
                         </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Notifications */}
+              {tab === 'notifications' && (
+                <div className="animate-fade-in">
+                  <h2 className="text-2xl font-bold mb-6">通知中心</h2>
+                  {notifications.length === 0 ? (
+                    <div className="text-center py-16 bg-gray-50 rounded-2xl">
+                      <Bell className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                      <p className="text-gray-500">暂无通知</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {notifications.map(n => (
+                        <div key={n.id} onClick={() => !n.is_read && markRead(n.id)}
+                          className={`p-4 rounded-2xl border transition-all cursor-pointer ${!n.is_read ? 'bg-coral/5 border-coral/20' : 'bg-white border-gray-100'}`}>
+                          <div className="flex gap-3">
+                            <span className="text-2xl">{notifIcons[n.type] || '🔔'}</span>
+                            <div className="flex-1">
+                              <div className="flex items-start justify-between">
+                                <p className={`font-medium ${!n.is_read ? 'text-gray-900' : 'text-gray-700'}`}>{n.title}</p>
+                                {!n.is_read && <span className="w-2 h-2 bg-coral rounded-full mt-2 shrink-0" />}
+                              </div>
+                              <p className="text-sm text-gray-500 mt-1">{n.content}</p>
+                              <p className="text-xs text-gray-400 mt-2">{n.created_at}</p>
+                            </div>
+                          </div>
+                        </div>
                       ))}
                     </div>
                   )}

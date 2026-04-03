@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../utils/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import PropertyCard from '../components/PropertyCard.jsx';
-import { Star, Heart, Share2, MapPin, Users, Bed, Bath, Maximize, Clock, Shield, Wifi, Car, Coffee, Tv, Wind, Flame, ChevronLeft, ChevronRight, Check, Calendar, MessageCircle } from 'lucide-react';
+import { Star, Heart, Share2, MapPin, Users, Bed, Bath, Clock, Shield, Wifi, Car, Coffee, Tv, Wind, Flame, ChevronLeft, ChevronRight, Check, MessageCircle, Tag, AlertCircle } from 'lucide-react';
 
 const amenityIcons = { WiFi: Wifi, '停车位': Car, '厨房': Coffee, '投影仪': Tv, '空调': Wind, '壁炉': Flame };
 
@@ -21,8 +21,22 @@ export default function PropertyDetail() {
   const [bookingLoading, setBookingLoading] = useState(false);
   const [liked, setLiked] = useState(false);
   const [showReviews, setShowReviews] = useState(false);
+  const [couponCode, setCouponCode] = useState('');
+  const [couponInfo, setCouponInfo] = useState(null);
+  const [couponError, setCouponError] = useState('');
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [availability, setAvailability] = useState(null);
+  const [availLoading, setAvailLoading] = useState(false);
 
   useEffect(() => { loadProperty(); }, [id]);
+
+  useEffect(() => {
+    if (checkIn && checkOut && property) {
+      checkDateAvailability();
+    } else {
+      setAvailability(null);
+    }
+  }, [checkIn, checkOut]);
 
   const loadProperty = async () => {
     setLoading(true);
@@ -33,12 +47,39 @@ export default function PropertyDetail() {
     setLoading(false);
   };
 
+  const checkDateAvailability = async () => {
+    setAvailLoading(true);
+    try {
+      const data = await api.checkAvailability(id, checkIn, checkOut);
+      setAvailability(data);
+    } catch { setAvailability(null); }
+    setAvailLoading(false);
+  };
+
+  const handleValidateCoupon = async () => {
+    if (!couponCode.trim()) return;
+    setCouponLoading(true);
+    setCouponError('');
+    try {
+      const data = await api.validateCoupon(couponCode.trim().toUpperCase(), totalPrice);
+      setCouponInfo(data);
+    } catch (e) {
+      setCouponError(e.message);
+      setCouponInfo(null);
+    }
+    setCouponLoading(false);
+  };
+
   const handleBook = async () => {
     if (!user) { navigate('/login'); return; }
     if (!checkIn || !checkOut) { alert('请选择入住和退房日期'); return; }
+    if (availability && !availability.available) { alert(availability.reason); return; }
     setBookingLoading(true);
     try {
       const booking = await api.createBooking({ property_id: property.id, check_in: checkIn, check_out: checkOut, guests });
+      if (couponInfo) {
+        try { await api.applyCoupon(couponCode.trim().toUpperCase(), booking.id); } catch {}
+      }
       alert('预订成功！');
       navigate('/dashboard');
     } catch (e) { alert(e.message); }
@@ -75,9 +116,12 @@ export default function PropertyDetail() {
   const totalPrice = nights * property.price;
   const serviceFee = Math.round(totalPrice * 0.06);
   const cleaningFee = Math.round(property.price * 0.3);
-  const finalPrice = totalPrice + serviceFee + (nights > 0 ? cleaningFee : 0);
+  const discount = couponInfo?.discount || 0;
+  const finalPrice = Math.max(0, totalPrice + serviceFee + (nights > 0 ? cleaningFee : 0) - discount);
 
   const typeLabels = { apartment:'公寓', house:'独栋', villa:'别墅', cabin:'木屋', loft:'Loft', bungalow:'民宿', treehouse:'树屋', boat:'船屋' };
+
+  const today = new Date().toISOString().split('T')[0];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -126,7 +170,7 @@ export default function PropertyDetail() {
       {showAllImgs && (
         <div className="fixed inset-0 bg-black z-50 flex items-center justify-center" onClick={() => setShowAllImgs(false)}>
           <button onClick={(e) => { e.stopPropagation(); setShowAllImgs(false); }} className="absolute top-4 left-4 text-white p-2 hover:bg-white/10 rounded-full">
-            <ChevronLeft className="w-6 h-6" /> 关闭
+            关闭
           </button>
           <img src={images[imgIdx]} alt="" className="max-w-full max-h-[80vh] object-contain" onClick={e => e.stopPropagation()} />
           <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
@@ -263,11 +307,11 @@ export default function PropertyDetail() {
               <div className="grid grid-cols-2">
                 <div className="p-3 border-r border-gray-200">
                   <label className="text-xs font-semibold text-gray-500 uppercase">入住</label>
-                  <input type="date" value={checkIn} onChange={e => setCheckIn(e.target.value)} min={new Date().toISOString().split('T')[0]} className="w-full text-sm outline-none mt-1" />
+                  <input type="date" value={checkIn} onChange={e => { setCheckIn(e.target.value); setCouponInfo(null); setCouponError(''); }} min={today} className="w-full text-sm outline-none mt-1" />
                 </div>
                 <div className="p-3">
                   <label className="text-xs font-semibold text-gray-500 uppercase">退房</label>
-                  <input type="date" value={checkOut} onChange={e => setCheckOut(e.target.value)} min={checkIn || new Date().toISOString().split('T')[0]} className="w-full text-sm outline-none mt-1" />
+                  <input type="date" value={checkOut} onChange={e => { setCheckOut(e.target.value); setCouponInfo(null); setCouponError(''); }} min={checkIn || today} className="w-full text-sm outline-none mt-1" />
                 </div>
               </div>
               <div className="p-3 border-t border-gray-200">
@@ -278,19 +322,66 @@ export default function PropertyDetail() {
               </div>
             </div>
 
+            {/* Availability check result */}
+            {availability && !availability.available && (
+              <div className="flex items-center gap-2 p-3 bg-red-50 rounded-xl text-red-600 text-sm mb-4">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {availability.reason}
+              </div>
+            )}
+            {availability && availability.available && (
+              <div className="flex items-center gap-2 p-3 bg-emerald-50 rounded-xl text-emerald-600 text-sm mb-4">
+                <Check className="w-4 h-4 shrink-0" />
+                所选日期可以预订
+              </div>
+            )}
+
+            {/* Coupon input */}
+            {nights > 0 && (
+              <div className="mb-4">
+                <label className="text-xs font-semibold text-gray-500 uppercase flex items-center gap-1"><Tag className="w-3 h-3" /> 优惠券</label>
+                <div className="flex gap-2 mt-1.5">
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={e => { setCouponCode(e.target.value.toUpperCase()); setCouponError(''); setCouponInfo(null); }}
+                    placeholder="输入优惠码"
+                    className="flex-1 input-field !py-2 text-sm"
+                  />
+                  <button onClick={handleValidateCoupon} disabled={couponLoading || !couponCode.trim()} className="btn-secondary !py-2 !px-4 text-sm shrink-0">
+                    {couponLoading ? '验证中...' : '使用'}
+                  </button>
+                </div>
+                {couponError && <p className="text-xs text-red-500 mt-1">{couponError}</p>}
+                {couponInfo && (
+                  <div className="flex items-center gap-2 p-2 bg-emerald-50 rounded-lg text-emerald-600 text-xs mt-1.5">
+                    <Check className="w-3.5 h-3.5" />
+                    {couponInfo.name} - 已优惠 ¥{couponInfo.discount}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Price breakdown */}
             {nights > 0 && (
               <div className="space-y-3 text-sm mb-4">
                 <div className="flex justify-between"><span className="text-gray-600">¥{property.price} × {nights}晚</span><span>¥{totalPrice}</span></div>
                 <div className="flex justify-between"><span className="text-gray-600">服务费</span><span>¥{serviceFee}</span></div>
                 <div className="flex justify-between"><span className="text-gray-600">清洁费</span><span>¥{cleaningFee}</span></div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-emerald-600"><span>优惠券</span><span>-¥{discount}</span></div>
+                )}
                 <div className="border-t border-gray-200 pt-3 flex justify-between font-bold text-base">
                   <span>总计</span><span>¥{finalPrice}</span>
                 </div>
               </div>
             )}
 
-            <button onClick={handleBook} disabled={bookingLoading} className="btn-primary w-full text-lg">
+            <button
+              onClick={handleBook}
+              disabled={bookingLoading || (availability && !availability.available)}
+              className="btn-primary w-full text-lg disabled:opacity-50"
+            >
               {bookingLoading ? '预订中...' : property.instant_book ? '立即预订' : '申请预订'}
             </button>
 
